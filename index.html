@@ -5,8 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Kevin 的 iOS 项目记录和每日国际新闻摘要。">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e8eaee">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#050506">
   <title>个人博客</title>
-  <link rel="stylesheet" href="style.css?v=20261214-space2">
+  <link rel="preload" href="content.json" as="fetch" crossorigin>
+  <link rel="preload" href="news.json" as="fetch" crossorigin>
+  <link rel="stylesheet" href="style.css?v=20261215-opt1">
   <script>
     try { var t=localStorage.getItem('kevin-blog-theme-mode'); if(t==='light'||t==='dark') document.documentElement.dataset.theme=t; } catch(e) {}
   </script>
@@ -39,12 +43,12 @@
       </label>
     </header>
     <aside class="stream" aria-label="博客卡片">
-      <div id="card-flow" class="card-flow"></div>
+      <div id="card-flow" class="card-flow"><p class="stream-empty">正在载入…</p></div>
       <footer class="stream-footer"><span id="sync-status">正在载入…</span><span id="theme-status">外观：跟随系统</span></footer>
     </aside>
     <main class="detail" id="detail" tabindex="-1"><div class="detail-inner" id="app"><p class="muted">正在载入…</p></div></main>
   </div>
-  <noscript><p class="notice">这个页面需要 JavaScript 才能显示文章和新闻。</p></noscript>
-  <script src="app.js?v=20261214-space2"></script>
+  <noscript><style>.blog{display:none}</style><p class="notice">这个页面需要 JavaScript 才能显示文章和新闻。</p></noscript>
+  <script src="app.js?v=20261215-opt1"></script>
 </body>
 </html>

@@ -5,7 +5,11 @@ const app=document.querySelector('#app'), detail=document.querySelector('#detail
   flow=document.querySelector('#card-flow'), search=document.querySelector('#card-search'),
   clearBtn=document.querySelector('#search-clear');
 let content=null, news=[], section='all', selected=new Set();
+const scrollPos={}, smallScreen=matchMedia('(max-width:820px)'); let currentHash=null;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// 日期和版本号整段不拆，窄卡片里宁可整段换行，也不出现「2026-12- / 15」
+const noBreak=t=>esc(t).replace(/\d{4}-\d{2}-\d{2}|v\d+(?:\.\d+)+|新闻摘要/g,m=>`<span class="nowrap">${m}</span>`);
+const metaHtml=t=>String(t).split(' · ').map(x=>`<span class="nowrap">${esc(x)}</span>`).join(' · ');
 function setNav(name){document.querySelectorAll('[data-nav]').forEach(a=>{const on=a.dataset.nav===name;a.classList.toggle('active',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
 
 function newsCard(n){return{id:`news:${n.date}`,href:`#/news/${n.date}`,meta:`国际新闻 · ${n.date}`,title:`${n.date} 新闻摘要`,summary:n.international[0]||''}}
@@ -27,7 +31,7 @@ function renderStream(){
   clearBtn.hidden=!search.value;
   const shown=cardsFor().filter(c=>!q||`${c.meta} ${c.title} ${c.summary}`.toLowerCase().includes(q));
   flow.innerHTML=shown.length
-    ? shown.map(c=>`<a class="card${selected.has(c.id)?' selected':''}" href="${esc(c.href)}"><div class="card-meta">${esc(c.meta)}</div><h2>${esc(c.title)}</h2><p>${esc(c.summary)}</p></a>`).join('')
+    ? shown.map(c=>`<a class="card${selected.has(c.id)?' selected':''}" href="${esc(c.href)}"><div class="card-meta">${metaHtml(c.meta)}</div><h2>${noBreak(c.title)}</h2><p>${esc(c.summary)}</p></a>`).join('')
     : `<p class="stream-empty">没有匹配「${esc(search.value.trim())}」的内容。</p>`;
 }
 function setPage(nav,sec,view,sel=[]){
@@ -76,6 +80,7 @@ function about(){
 function route(){
   if(!content)return;
   const h=location.hash||'#/';
+  if(currentHash&&currentHash!==h)scrollPos[currentHash]=window.scrollY;
   if(h==='#/'||h==='#')home();
   else if(h==='#/news')newsArchive();
   else if(h.startsWith('#/news/'))newsIssue(decodeURIComponent(h.slice(7)));
@@ -84,7 +89,8 @@ function route(){
   else if(h.startsWith('#/post/'))post(decodeURIComponent(h.slice(7)));
   else home();
   detail.scrollTo({top:0,behavior:'auto'});
-  window.scrollTo(0,0);
+  window.scrollTo(0,smallScreen.matches?(scrollPos[h]||0):0);
+  currentHash=h;
 }
 function themeMode(){return document.documentElement.dataset.theme||'system'}
 function paintTheme(){
@@ -100,13 +106,20 @@ document.querySelector('#theme-toggle').addEventListener('click',()=>{
   paintTheme();
 });
 paintTheme();
-search.addEventListener('input',()=>{if(content)renderStream()});
+let searchQueued=false;
+search.addEventListener('input',()=>{
+  if(!content||searchQueued)return; searchQueued=true;
+  requestAnimationFrame(()=>{searchQueued=false;
+    if(smallScreen.matches&&search.value.trim())document.body.dataset.view='stream';
+    renderStream()});
+});
 clearBtn.addEventListener('click',()=>{search.value='';if(content)renderStream();search.focus()});
 addEventListener('hashchange',route);
-async function load(){
+async function load(force=false){
+  const opts={cache:force?'no-store':'default'};
   const [c,n]=await Promise.all([
-    fetch('content.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('content');return r.json()}),
-    fetch('news.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('news');return r.json()})
+    fetch('content.json',opts).then(r=>{if(!r.ok)throw new Error('content');return r.json()}),
+    fetch('news.json',opts).then(r=>{if(!r.ok)throw new Error('news');return r.json()})
   ]);
   content=c; news=[...n].sort((a,b)=>b.date.localeCompare(a.date));
   document.querySelector('#sync-status').textContent=news[0]?`最新新闻 ${news[0].date}`:'已载入';
@@ -114,7 +127,13 @@ async function load(){
 }
 document.querySelector('#sync-button').addEventListener('click',async e=>{
   const b=e.currentTarget; b.disabled=true; b.classList.add('spinning');
-  try{await load()}catch(err){document.querySelector('#sync-status').textContent='载入失败'}
+  try{await load(true)}catch(err){document.querySelector('#sync-status').textContent='载入失败'}
   b.disabled=false; b.classList.remove('spinning');
 });
-load().catch(()=>{app.innerHTML='<h1 class="page-title">载入失败</h1><p class="muted">请稍后刷新页面。</p>';document.querySelector('#sync-status').textContent='载入失败'});
+function showError(){
+  document.querySelector('#sync-status').textContent='载入失败';
+  const msg='<p class="muted">数据没载入进来，可能是网络慢。</p><button class="retry-btn" type="button">重试</button>';
+  flow.innerHTML=msg; app.innerHTML='<h1 class="page-title">载入失败</h1>'+msg;
+  document.querySelectorAll('.retry-btn').forEach(b=>b.addEventListener('click',()=>load(true).catch(showError)));
+}
+load().catch(showError);
