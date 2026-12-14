@@ -3,44 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="Kevin 的个人博客：音乐、应用、游戏和界面设计。">
+  <meta name="description" content="Kevin 的 iOS 项目记录和每日国际新闻摘要。">
   <meta name="color-scheme" content="light dark">
-  <title>Kevin 的博客</title>
+  <title>Kevin</title>
   <link rel="stylesheet" href="style.css">
   <script>
-    try {
-      var savedTheme = localStorage.getItem('kevin-blog-theme');
-      if (savedTheme === 'light' || savedTheme === 'dark') document.documentElement.dataset.theme = savedTheme;
-    } catch (e) {}
+    try { var t=localStorage.getItem('kevin-blog-theme'); if(t==='light'||t==='dark') document.documentElement.dataset.theme=t; } catch(e) {}
   </script>
 </head>
 <body>
-  <div class="ambient" aria-hidden="true"><span></span><span></span><span></span></div>
-  <div id="reading-progress" aria-hidden="true"></div>
-
-  <header class="site-header glass">
-    <a class="brand" href="#/" aria-label="回到首页">
-      <span class="brand-mark" aria-hidden="true">K</span>
-      <span><strong>Kevin</strong><small>个人博客</small></span>
-    </a>
-    <nav class="main-nav" aria-label="主导航">
+  <header class="site-header">
+    <a class="brand" href="#/">Kevin</a>
+    <nav aria-label="主导航">
       <a href="#/" data-nav="home">文章</a>
+      <a href="#/news" data-nav="news">国际新闻</a>
       <a href="#/projects" data-nav="projects">项目</a>
       <a href="#/about" data-nav="about">关于</a>
     </nav>
-    <button id="theme-toggle" class="icon-button" type="button" aria-label="切换深浅色" title="切换深浅色">
-      <span id="theme-icon" aria-hidden="true">◐</span>
-    </button>
+    <button id="theme-toggle" type="button" aria-label="切换深浅色">深浅色</button>
   </header>
-
-  <main id="app" tabindex="-1"></main>
-
-  <footer class="site-footer">
-    <p>Kevin 的个人博客 · 音乐、应用和一点设计偏好</p>
-    <p class="muted">纯静态页面，没有追踪，也没有假装热闹的数字。</p>
-  </footer>
-
-  <noscript><div class="noscript glass">这个博客的文章列表需要 JavaScript 才能显示。请在浏览器里允许 JavaScript 后刷新。</div></noscript>
+  <main id="app" tabindex="-1"><p class="muted">正在载入…</p></main>
+  <footer><span>Kevin</span><span>项目记录 · 国际新闻摘要</span></footer>
+  <noscript><p class="notice">这个页面需要 JavaScript 才能显示文章和新闻。</p></noscript>
   <script src="app.js"></script>
 </body>
 </html>
