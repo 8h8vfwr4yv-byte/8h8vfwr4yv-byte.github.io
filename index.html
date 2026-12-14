@@ -8,22 +8,31 @@
   <title>Kevin</title>
   <link rel="stylesheet" href="style.css">
   <script>
-    try { var t=localStorage.getItem('kevin-blog-theme'); if(t==='light'||t==='dark') document.documentElement.dataset.theme=t; } catch(e) {}
+    try { var t=localStorage.getItem('kevin-blog-theme-v2'); if(t==='light'||t==='dark') document.documentElement.dataset.theme=t; } catch(e) {}
   </script>
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="#/">Kevin</a>
-    <nav aria-label="主导航">
-      <a href="#/" data-nav="home">文章</a>
-      <a href="#/news" data-nav="news">国际新闻</a>
-      <a href="#/projects" data-nav="projects">项目</a>
-      <a href="#/about" data-nav="about">关于</a>
-    </nav>
-    <button id="theme-toggle" type="button" aria-label="切换深浅色">深浅色</button>
-  </header>
-  <main id="app" tabindex="-1"><p class="muted">正在载入…</p></main>
-  <footer><span>Kevin</span><span>项目记录 · 国际新闻摘要</span></footer>
+  <div class="shell">
+    <aside class="sidebar" aria-label="博客卡片">
+      <div class="sidebar-top">
+        <a class="brand" href="#/">Kevin</a>
+        <button id="theme-toggle" class="glass-button" type="button" aria-label="切换深浅色" title="切换深浅色">◐</button>
+      </div>
+      <nav class="glass-nav" aria-label="主导航">
+        <a href="#/" data-nav="home">文章</a>
+        <a href="#/news" data-nav="news">新闻</a>
+        <a href="#/projects" data-nav="projects">项目</a>
+        <a href="#/about" data-nav="about">关于</a>
+      </nav>
+      <label class="glass-search">
+        <span aria-hidden="true">⌕</span>
+        <input id="card-search" type="search" placeholder="搜索" autocomplete="off" aria-label="搜索卡片">
+      </label>
+      <div id="rail-cards" class="rail-cards" aria-live="polite"></div>
+      <footer>项目记录 · 国际新闻摘要</footer>
+    </aside>
+    <main id="app" tabindex="-1"><p class="muted">正在载入…</p></main>
+  </div>
   <noscript><p class="notice">这个页面需要 JavaScript 才能显示文章和新闻。</p></noscript>
   <script src="app.js"></script>
 </body>
