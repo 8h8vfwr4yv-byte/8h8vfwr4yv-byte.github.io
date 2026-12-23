@@ -1,22 +1,22 @@
 [
   {
     "name": "iOS 18",
-    "description": "12 icons. iOS 18 system icons, light edition.",
+    "description": "25 icons. iOS 18 system icons, light edition.",
     "url": "icon-themes/iOS-18.zip",
     "preview": "icon-theme-previews/iOS-18.png",
     "contact": {
       "GitHub": "@8h8vfwr4yv-byte"
     },
-    "version": "1.1"
+    "version": "1.2"
   },
   {
     "name": "iOS 18 Dark",
-    "description": "12 icons. iOS 18 system icons, dark edition.",
+    "description": "16 icons. iOS 18 system icons, dark edition.",
     "url": "icon-themes/iOS-18-Dark.zip",
     "preview": "icon-theme-previews/iOS-18-Dark.png",
     "contact": {
       "GitHub": "@8h8vfwr4yv-byte"
     },
-    "version": "1.1"
+    "version": "1.2"
   }
 ]
