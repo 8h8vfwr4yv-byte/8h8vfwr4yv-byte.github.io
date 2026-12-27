@@ -64,7 +64,8 @@
             "无界表示画布按需动态增长，并非承诺突破设备内存、存储和浮点精度的物理限制。"
           ]
         }
-      ]
+      ],
+      "repository": "https://github.com/8h8vfwr4yv-byte/BoundlessNotes"
     },
     {
       "id": "starcatch-v1",

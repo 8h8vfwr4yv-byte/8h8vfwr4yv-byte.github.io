@@ -100,7 +100,7 @@ function render(){
  else if(page==='about'&&content){title='关于 Kevin';cls='reader';html=back+'<h1>关于 Kevin</h1>'+paragraphs(content.about.paragraphs)+'<h2>喜欢的音乐</h2>'+paragraphs(content.about.music)}
  else if(page==='post'&&content){
  const p=posts.find(p=>encodeURIComponent(p.id)===id);cls='reader';title=p?.title||'文章';
- html=p?back+'<h1>'+esc(title)+'</h1><div class="meta">'+esc([p.category,p.date].filter(Boolean).join(' · '))+'</div><p>'+esc(p.summary)+'</p>'+(typeof p.download==='string'&&/^downloads\/[A-Za-z0-9._-]+\.ipa$/.test(p.download)?'<p><a class="more" href="'+esc(p.download)+'" download>下载 IPA（未签名） ↓</a></p>':'')+p.sections.map(s=>'<h2>'+esc(s.heading)+'</h2>'+paragraphs(s.paragraphs)).join(''):missing;
+ html=p?back+'<h1>'+esc(title)+'</h1><div class="meta">'+esc([p.category,p.date].filter(Boolean).join(' · '))+'</div><p>'+esc(p.summary)+'</p>'+(typeof p.download==='string'&&/^downloads\/[A-Za-z0-9._-]+\.ipa$/.test(p.download)?'<p><a class="more" href="'+esc(p.download)+'" download>下载 IPA（未签名） ↓</a></p>':'')+(typeof p.repository==='string'&&/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(p.repository)?'<p><a class="more" href="'+esc(p.repository)+'" target="_blank" rel="noopener noreferrer">GitHub 项目仓库 ↗</a></p>':'')+p.sections.map(s=>'<h2>'+esc(s.heading)+'</h2>'+paragraphs(s.paragraphs)).join(''):missing;
  }else if(page==='news'&&!id){title='国际新闻';html='<h1>国际新闻</h1>'+days.map(short).join('')}
  else if(page==='news'&&news){
  const d=days.find(d=>encodeURIComponent(d.date)===id);cls='reader';title=(d?.date||'')+' 新闻摘要';
