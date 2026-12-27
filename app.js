@@ -53,13 +53,17 @@ function landscape(){
 }
 const art=landscape();
 function icon(id){
- const i=['boundless','neon','toolbox','beijing'].findIndex(k=>id.startsWith(k))+1;
+ const i=['boundless','neon','toolbox','beijing','starcatch','layout-preview','metro-eye','gestalt-eye'].findIndex(k=>id.startsWith(k))+1;
  const [a,b,d]=[
  ['aad6ff','3676c3','<path d="M22 28H58M22 40H52M22 52H43"/>'],
  ['85d4ff','245dda','<rect x="17" y="14" width="43" height="53" rx="8" fill="white"/><path d="M26 28H48M26 36H43M26 44H36" stroke="#89bdf1"/><path d="M34 59L37 48 62 20Q69 17 70 26L44 55Z" fill="#ffbb52" stroke="#ae701c" stroke-width="1.5"/>'],
  ['422088','100d32','<circle cx="40" cy="40" r="27" stroke="#ed53fb"/><path d="M15 51 31 29 43 49 54 35 65 51" stroke="#58faff" stroke-width="5"/><path d="M40 16V9M40 71V64M9 40H16M64 40H71" stroke="#ff78e0"/>'],
  ['ffbf60','eb601b','<rect x="13" y="28" width="54" height="35" rx="7" fill="white"/><path d="M28 27V22Q28 16 34 16H46Q52 16 52 22V27"/><path stroke="#ed8339" d="M13 43H67M29 40V47M51 40V47"/>'],
- ['54ddc8','007d87','<rect x="20" y="13" width="40" height="44" rx="10" fill="white"/><rect x="25" y="22" width="30" height="17" rx="4" fill="#149da4"/><path stroke="#118d94" d="M29 48H32M48 48H51"/><path d="M28 57 20 67M52 57 60 67M25 63H55"/>']
+ ['54ddc8','007d87','<rect x="20" y="13" width="40" height="44" rx="10" fill="white"/><rect x="25" y="22" width="30" height="17" rx="4" fill="#149da4"/><path stroke="#118d94" d="M29 48H32M48 48H51"/><path d="M28 57 20 67M52 57 60 67M25 63H55"/>'], 
+ ['836eff','282375','<path d="M40 12L48 30 68 33 53 47 57 67 40 57 23 67 27 47 12 33 32 30Z" fill="#ffd45b" stroke="#fff0ac" stroke-linejoin="round"/><path d="M34 39v4M46 39v4" stroke="#653d2c"/><path d="M16 13v10M11 18h10M65 53v8M61 57h8" stroke-width="2"/>'],
+ ['66cdff','3356ce','<g fill="white" stroke="none"><rect x="14" y="14" width="23" height="23" rx="6"/><rect x="43" y="14" width="23" height="23" rx="6" opacity=".6"/><rect x="14" y="43" width="52" height="23" rx="6"/></g><path d="M23 52h27M23 58h16" stroke="#5f95ec"/>'],
+ ['ff866e','bf284c','<circle cx="40" cy="40" r="26"/><path stroke-width="6" d="M24 53V28L40 46 56 28V53" stroke-linejoin="round"/>'],
+ ['8daec7','2f475f','<path d="M16 24H64M16 40H64M16 56H64"/><g fill="#faf4e3" stroke="#405f79"><circle cx="29" cy="24" r="7"/><circle cx="52" cy="40" r="7"/><circle cx="35" cy="56" r="7"/></g>']
  ][i];
  return `<svg class="icon" viewBox="0 0 80 80" aria-hidden="true"><defs><linearGradient id="g${i}" x2=".3" y2="1"><stop stop-color="#${a}"/><stop offset="1" stop-color="#${b}"/></linearGradient></defs><rect width="80" height="80" rx="19" fill="url(#g${i})"/><g fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round">${d}</g></svg>`;
 }
