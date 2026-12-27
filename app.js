@@ -1,139 +1,124 @@
 'use strict';
-// 旧缓存的 index（.shell 结构）配到新 JS 时，直接换成当前结构，绝不白屏或只剩列表。
-if(!document.querySelector('.blog')){document.body.dataset.view='stream';document.body.innerHTML="<div class=\"blog\">\n    <header class=\"head\">\n      <div class=\"head-title\">\n        <a class=\"brand\" href=\"#/\">Kevin</a>\n        <span>项目记录 · 国际新闻</span>\n      </div>\n      <div class=\"head-tools\">\n        <nav class=\"capsule\" aria-label=\"主导航\">\n          <a href=\"#/\" data-nav=\"home\">文章</a>\n          <a href=\"#/news\" data-nav=\"news\">新闻</a>\n          <a href=\"#/projects\" data-nav=\"projects\">项目</a>\n          <a href=\"#/about\" data-nav=\"about\">关于</a>\n        </nav>\n        <button id=\"sync-button\" class=\"circle-btn\" type=\"button\" aria-label=\"重新载入数据\" title=\"重新载入数据\">\n          <svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M21 12a9 9 0 1 1-2.64-6.36\"/><path d=\"M21 3v6h-6\"/></svg>\n        </button>\n        <button id=\"theme-toggle\" class=\"circle-btn\" type=\"button\" aria-label=\"外观：跟随系统\" title=\"外观：跟随系统\">\n          <svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 3a9 9 0 0 1 0 18Z\" fill=\"currentColor\" stroke=\"none\"/></svg>\n        </button>\n      </div>\n      <label class=\"search-pill\">\n        <svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-3.8-3.8\"/></svg>\n        <input id=\"card-search\" type=\"search\" placeholder=\"搜索文章、新闻、项目\" autocomplete=\"off\" aria-label=\"搜索文章、新闻、项目\">\n        <button id=\"search-clear\" class=\"search-clear\" type=\"button\" aria-label=\"清除搜索\" hidden>×</button>\n      </label>\n    </header>\n    <aside class=\"stream\" aria-label=\"博客卡片\">\n      <div id=\"card-flow\" class=\"card-flow\"></div>\n      <footer class=\"stream-footer\"><span id=\"sync-status\">正在载入…</span><span id=\"theme-status\">外观：跟随系统</span></footer>\n    </aside>\n    <main class=\"detail\" id=\"detail\" tabindex=\"-1\"><div class=\"detail-inner\" id=\"app\"><p class=\"muted\">正在载入…</p></div></main>\n  </div>";}
-const app=document.querySelector('#app'), detail=document.querySelector('#detail'),
-  flow=document.querySelector('#card-flow'), search=document.querySelector('#card-search'),
-  clearBtn=document.querySelector('#search-clear');
-let content=null, news=[], section='all', selected=new Set();
-const scrollPos={}, smallScreen=matchMedia('(max-width:820px)'); let currentHash=null;
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-// 日期和版本号整段不拆，窄卡片里宁可整段换行，也不出现「2026-12- / 15」
-const noBreak=t=>esc(t).replace(/\d{4}-\d{2}-\d{2}|v\d+(?:\.\d+)+|新闻摘要/g,m=>`<span class="nowrap">${m}</span>`);
-const metaHtml=t=>String(t).split(' · ').map(x=>`<span class="nowrap">${esc(x)}</span>`).join(' · ');
-function setNav(name){document.querySelectorAll('[data-nav]').forEach(a=>{const on=a.dataset.nav===name;a.classList.toggle('active',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
-
-function newsCard(n){return{id:`news:${n.date}`,href:`#/news/${n.date}`,meta:`国际新闻 · ${n.date}`,title:`${n.date} 新闻摘要`,summary:n.international[0]||''}}
-function postCard(p){return{id:`post:${p.id}`,href:`#/post/${p.id}`,meta:[p.date,p.category].filter(Boolean).join(' · '),title:p.title,summary:p.summary}}
-function projectCard(p){return{id:`project:${p.post}`,href:`#/post/${p.post}`,meta:`${p.version} · ${p.status}`,title:p.name,summary:p.description}}
-function allCards(){
-  return [...(news[0]?[newsCard(news[0])]:[]),
-    ...content.posts.map(postCard),
-    ...content.projects.map(projectCard),
-    ...news.slice(1).map(newsCard)];
+const $=q=>document.querySelector(q),root=document.documentElement,main=$('main'),input=$('input'),media=matchMedia('(prefers-color-scheme:dark)');
+function theme(mode){
+ root.dataset.theme=mode||'system';
+ root.classList.toggle('night',media.matches);
+ document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===root.dataset.theme));
 }
-function cardsFor(){
-  if(section==='news') return news.map(newsCard);
-  if(section==='projects') return content.projects.map(projectCard);
-  return allCards();
+theme(root.dataset.theme);
+media.onchange=()=>theme(root.dataset.theme);
+document.onclick=e=>{
+ const b=e.target.closest('[data-mode]');
+ if(b){theme(b.dataset.mode);try{localStorage.setItem('kevin-blog-theme-mode',b.dataset.mode)}catch{}}
+ if(!e.target.closest('summary'))$('details').open=false;
+ if(e.target.closest('[data-retry]'))load(e.target.closest('[data-retry]').dataset.retry);
+ const anchor=e.target.closest('a');if(anchor&&input.value){input.value='';if(anchor.hash===location.hash)render()}
+};
+document.onkeydown=e=>{if(e.key==='Escape')$('details').open=false};
+let content,news,errors=new Set();
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+function landscape(){
+ let seed=52,rand=()=>((seed=seed*16807%2147483647)/2147483647);
+ let svg=`<svg aria-hidden="true" viewBox="0 0 1120 300" preserveAspectRatio="none"><defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#b5dcfc"/><stop offset=".68" stop-color="#eff9ff"/><stop offset="1" stop-color="#96c5e2"/></linearGradient>
+ <linearGradient id="rock" x2=".35" y2="1"><stop stop-color="#4e86bf"/><stop offset="1" stop-color="#b9d9f3"/></linearGradient>
+ <linearGradient id="water" x2="0" y2="1"><stop stop-color="#d7f0ff"/><stop offset="1" stop-color="#80b5da"/></linearGradient>
+ <linearGradient id="haze"><stop stop-color="#e5f4ff" stop-opacity=".85"/><stop offset=".58" stop-color="#e5f4ff" stop-opacity="0"/></linearGradient></defs>
+ <path fill="url(#sky)" d="M0 0H1120V300H0Z"/><circle cx="747" cy="96" r="49" fill="#fffdf2"/>
+ <path fill="#fff" opacity=".54" d="M335 103Q421 101 460 89Q493 70 523 87Q542 80 560 92L685 100ZM822 62L942 53Q987 23 1021 49Q1050 45 1060 51L1120 55V62Z"/>
+ <path fill="#b2d3ef" d="M0 184L139 154 192 176 304 137 411 170 513 125 540 135 595 106 677 159 709 135 813 166 1020 81 1120 108V247H0Z"/>`;
+ function peak(x,y,w,h){
+ svg+=`<g transform="translate(${x} ${y}) scale(${w/200} ${h/170})">
+ <path fill="#f7fcff" d="M-214 170 -132 102 -110 92 -96 76 -78 72 -39 32 -29 33 0 0 28 27 42 29 83 71 109 81 166 143 206 170Z"/>
+ <path fill="url(#rock)" d="M0 0 28 27 42 29 83 71 109 81 166 143 206 170H-30L-6 131 -27 144 8 83 -7 92 8 47 -2 54 4 30Z"/>
+ <path fill="#87b2db" d="M0 0 -41 64 -34 60 -102 125 -76 92 -153 148 -76 77 -65 75 -34 42 -22 39ZM-21 86 -43 125 -98 163Z"/>
+ <path fill="#e3f2ff" d="M7 12 38 45 28 41 66 96 43 75 54 109 19 54 28 59ZM46 39 84 78 98 84 134 125 87 91 94 106Z"/></g>`;
+ }
+ peak(643,100,178,127);peak(1038,68,180,154);peak(877,28,226,205);
+ svg+='<path fill="#78a7cf" d="M0 176Q113 160 275 218L420 194 532 159 640 203 790 182 880 197 1120 116V252H0Z"/><path fill="url(#water)" d="M0 227H1120V300H0Z"/>';
+ for(let i=0;i<96;i++)svg+=`<path stroke="white" opacity=".53" d="M${rand()*1120} ${228+rand()*72}h${rand()*72}"/>`;
+ function bank(x,y,w,h,color,count,size){
+ svg+=`<g transform="translate(${x} ${y}) scale(${Math.sign(w)} 1)" fill="${color}"><path d="M0 0Q${Math.abs(w)*.6} ${-h*.2} ${Math.abs(w)} ${-h}V0Z"/>`;
+ for(let i=0;i<count;i++){
+ let t=rand(),s=(.1+rand())*size*(.2+t),b=-h*(.35*t+.65*t*t);
+ svg+=`<path transform="translate(${Math.abs(w)*t} ${b+3}) scale(${s})" d="M0 -52L-6 -34 -3 -35 -9 -22 -5 -24 -12 -10 -7 -12 -15 0H15L7 -12 12 -10 5 -24 9 -22 3 -35 6 -34Z"/>`;
+ }svg+='</g>';
+ }
+ bank(605,235,-630,41,'#699ac1',160,.38);bank(735,245,410,69,'#487fac',155,.56);
+ bank(408,269,-424,43,'#3c79a8',100,.74);bank(790,286,350,65,'#24557d',105,1.35);
+ bank(932,300,220,42,'#153d60',54,2.26);
+ svg+='<path fill="url(#haze)" d="M0 0H1120V300H0Z"/>';
+ for(const [x,y,s] of [[515,63,1],[551,47,.7],[568,72,.55]])svg+=`<path transform="translate(${x} ${y}) scale(${s})" fill="#315980" d="M-13 -5Q-5 -5 0 0Q6 -7 14 -6Q6 -4 0 4Q-5 -2 -13 -5"/>`;
+ return svg+'</svg>';
 }
-function renderStream(){
-  const q=search.value.trim().toLowerCase();
-  clearBtn.hidden=!search.value;
-  const shown=cardsFor().filter(c=>!q||`${c.meta} ${c.title} ${c.summary}`.toLowerCase().includes(q));
-  flow.innerHTML=shown.length
-    ? shown.map(c=>`<a class="card${selected.has(c.id)?' selected':''}" href="${esc(c.href)}"><div class="card-meta">${metaHtml(c.meta)}</div><h2>${noBreak(c.title)}</h2><p>${esc(c.summary)}</p></a>`).join('')
-    : `<p class="stream-empty">没有匹配「${esc(search.value.trim())}」的内容。</p>`;
+const art=landscape();
+function icon(id){
+ const i=['boundless','neon','toolbox','beijing'].findIndex(k=>id.startsWith(k))+1;
+ const [a,b,d]=[
+ ['aad6ff','3676c3','<path d="M22 28H58M22 40H52M22 52H43"/>'],
+ ['85d4ff','245dda','<rect x="17" y="14" width="43" height="53" rx="8" fill="white"/><path d="M26 28H48M26 36H43M26 44H36" stroke="#89bdf1"/><path d="M34 59L37 48 62 20Q69 17 70 26L44 55Z" fill="#ffbb52" stroke="#ae701c" stroke-width="1.5"/>'],
+ ['422088','100d32','<circle cx="40" cy="40" r="27" stroke="#ed53fb"/><path d="M15 51 31 29 43 49 54 35 65 51" stroke="#58faff" stroke-width="5"/><path d="M40 16V9M40 71V64M9 40H16M64 40H71" stroke="#ff78e0"/>'],
+ ['ffbf60','eb601b','<rect x="13" y="28" width="54" height="35" rx="7" fill="white"/><path d="M28 27V22Q28 16 34 16H46Q52 16 52 22V27"/><path stroke="#ed8339" d="M13 43H67M29 40V47M51 40V47"/>'],
+ ['54ddc8','007d87','<rect x="20" y="13" width="40" height="44" rx="10" fill="white"/><rect x="25" y="22" width="30" height="17" rx="4" fill="#149da4"/><path stroke="#118d94" d="M29 48H32M48 48H51"/><path d="M28 57 20 67M52 57 60 67M25 63H55"/>']
+ ][i];
+ return `<svg class="icon" viewBox="0 0 80 80" aria-hidden="true"><defs><linearGradient id="g${i}" x2=".3" y2="1"><stop stop-color="#${a}"/><stop offset="1" stop-color="#${b}"/></linearGradient></defs><rect width="80" height="80" rx="19" fill="url(#g${i})"/><g fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round">${d}</g></svg>`;
 }
-function setPage(nav,sec,view,sel=[]){
-  setNav(nav); section=sec; selected=new Set(sel);
-  document.body.dataset.view=view; renderStream();
+function row(p){
+ const id=p.id||p.post;
+ return `<a class="row" href="#/post/${encodeURIComponent(id)}">${icon(id)}<div><h3>${esc(p.title||p.name)}</h3><p>${esc(p.summary||p.description)}</p><span class="meta"><span class="tag">${esc(p.category||p.version)}</span>${esc(p.date||p.status)}</span></div><span class="arrow">›</span></a>`;
 }
-function postRow(p){return `<article class="row"><div class="meta">${esc(p.date||p.category)}${p.date?`<br>${esc(p.category)}`:''}</div><div><h3><a href="#/post/${esc(p.id)}">${esc(p.title)}</a></h3><p>${esc(p.summary)}</p></div></article>`}
-function projectRow(p){return `<article class="row"><div class="meta">${esc(p.version)}<br>${esc(p.status)}</div><div><h3><a href="#/post/${esc(p.post)}">${esc(p.name)}</a></h3><p>${esc(p.description)}</p></div></article>`}
-function home(){
-  setPage('home','all','stream'); document.title='个人博客';
-  const latest=news[0];
-  app.innerHTML=`
-  <header class="intro"><h1>项目记录</h1><p>正在做的 iOS 项目，以及每天的国际新闻摘要。版本状态按实际情况记录。</p><p class="stats">${content.posts.length} 篇文章 · ${content.projects.length} 个项目 · ${news.length} 期新闻</p></header>
-  ${latest?`<div class="glass-panel latest-news"><div class="meta">国际新闻 · ${esc(latest.date)}</div><h2><a href="#/news/${esc(latest.date)}">${esc(latest.date)} 新闻摘要</a></h2><ol>${latest.international.slice(0,3).map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p class="more"><a href="#/news/${esc(latest.date)}">阅读本期</a> · <a href="#/news">全部归档</a></p></div>`:''}
-  <section><div class="section-head"><h2>文章</h2></div>${content.posts.map(postRow).join('')}</section>
-  <section><div class="section-head"><h2>项目</h2><a href="#/projects">全部项目</a></div>${content.projects.map(projectRow).join('')}</section>
-  <div class="watermark" aria-hidden="true">K</div>`;
+const link=n=>'#/news/'+encodeURIComponent(n.date);
+const short=n=>`<a class="row" href="${link(n)}"><div><h3>${esc(n.date)} 新闻摘要</h3><p>${esc(n.international[0])}</p></div><span class="arrow">›</span></a>`;
+const paragraphs=a=>a.map(t=>'<p>'+esc(t)+'</p>').join('');
+const list=a=>'<ol>'+a.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol>';
+const retry=k=>`<p>${k==='news'?'新闻':'博客内容'}加载失败　<button class="back" data-retry="${k}">重新加载</button></p>`;
+function render(){
+ const [,page='',id='']=location.hash.split('/'),q=input.value.trim().toLowerCase();
+ const posts=content?.posts||[],projects=content?.projects||[],days=news||[],n=days[0];
+ document.querySelectorAll('nav a').forEach(a=>{
+ const on=!q&&a.hash==='#/'+(page==='post'?'':page);
+ a.classList.toggle('active',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+ });
+ let html='',title='Kevin 的博客',cls='archive';
+ const back='<a class="back" href="#/">← 返回文章</a>';
+ const missing=back+'<h1>没有找到这个页面</h1>';
+ if(q){
+ const match=o=>JSON.stringify(o).toLowerCase().includes(q);
+ html=posts.filter(p=>match(p)||projects.some(t=>t.post===p.id&&match(t))).map(row).join('')+days.filter(match).map(short).join('');
+ title='搜索结果';html='<h1>搜索结果</h1>'+(html||'<p>没有找到相关内容，试试其他关键词。</p>');
+ }else if(!page){
+ cls='';
+ html=`<section class="hero">${art}<div class="intro"><small>KEVIN’S BLOG</small><h1>Kevin 的博客</h1><p>记录 iOS 开发，分享每日国际新闻。</p></div></section>
+ <div class="grid"><section><div class="heading"><svg viewBox="0 0 24 24"><path d="M13 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-8M9 15l1-4 10-10 3 3-10 10Z"/></svg><h2>最新文章</h2><a href="#/projects">全部项目 ›</a></div>${posts.map(row).join('')}</section>
+ <aside><div class="heading"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12H22"/></svg><h2>国际新闻</h2><a href="#/news">往期新闻 ›</a></div>
+ ${n?`<div class="panel"><div class="meta"><span class="tag">每日摘要</span>${esc(n.date)}</div>${['国际','中国'].map((t,i)=>`<a class="brief" href="${link(n)}"><strong>${t}</strong><p>${esc((i?n.china:n.international)[0])}</p></a>`).join('')}<a class="more" href="${link(n)}">阅读完整摘要 →</a></div>`:''}</aside></div>`;
+ }else if(page==='projects'){title='项目';html='<h1>项目</h1>'+projects.map(row).join('')}
+ else if(page==='about'&&content){title='关于 Kevin';cls='reader';html=back+'<h1>关于 Kevin</h1>'+paragraphs(content.about.paragraphs)+'<h2>喜欢的音乐</h2>'+paragraphs(content.about.music)}
+ else if(page==='post'&&content){
+ const p=posts.find(p=>encodeURIComponent(p.id)===id);cls='reader';title=p?.title||'文章';
+ html=p?back+'<h1>'+esc(title)+'</h1><div class="meta">'+esc([p.category,p.date].filter(Boolean).join(' · '))+'</div><p>'+esc(p.summary)+'</p>'+p.sections.map(s=>'<h2>'+esc(s.heading)+'</h2>'+paragraphs(s.paragraphs)).join(''):missing;
+ }else if(page==='news'&&!id){title='国际新闻';html='<h1>国际新闻</h1>'+days.map(short).join('')}
+ else if(page==='news'&&news){
+ const d=days.find(d=>encodeURIComponent(d.date)===id);cls='reader';title=(d?.date||'')+' 新闻摘要';
+ html=d?'<a class="back" href="#/news">← 往期新闻</a><h1>'+esc(title)+'</h1><h2>国际</h2>'+list(d.international)+'<h2>中国</h2>'+list(d.china):missing;
+ }else if(!errors.size)html=missing;
+ main.className=cls;main.innerHTML=[...errors].map(retry).join('')+html;
+ document.title=title==='Kevin 的博客'?title:title+' · Kevin';
 }
-function post(id){
-  const p=content.posts.find(x=>x.id===id);
-  setPage('home','all','detail',[`post:${id}`,`project:${id}`]);
-  if(!p){app.innerHTML='<h1 class="page-title">文章不存在</h1><p><a href="#/">返回首页</a></p>';return}
-  document.title=`${p.title} · 个人博客`;
-  app.innerHTML=`<article><a class="back" href="#/">← 文章</a><h1>${esc(p.title)}</h1><div class="meta">${esc([p.date,p.category].filter(Boolean).join(' · '))}</div><p class="lede">${esc(p.summary)}</p>${p.sections.map(s=>`<h2>${esc(s.heading)}</h2>${s.paragraphs.map(x=>`<p>${esc(x)}</p>`).join('')}`).join('')}</article>`;
+async function load(only){
+ $('#sync').disabled=true;
+ await Promise.all((only?[only]:['content','news']).map(async k=>{
+ try{
+ const r=await fetch(k+'.json',{cache:'no-cache'});if(!r.ok)throw Error();
+ const a=await r.json();
+ if(k==='news'){if(!a.every(n=>Array.isArray(n.international)&&Array.isArray(n.china)))throw Error();news=a.sort((x,y)=>y.date.localeCompare(x.date))}
+ else{if(!Array.isArray(a.posts)||!Array.isArray(a.projects)||!a.about)throw Error();content=a}
+ errors.delete(k);
+ }catch{errors.add(k)}
+ }));
+ render();$('#sync').disabled=false;
 }
-function newsArchive(){
-  setPage('news','news','stream'); document.title='国际新闻 · 个人博客';
-  app.innerHTML=`<h1 class="page-title">国际新闻</h1><p class="page-note">每日摘要，分国际和中国两部分。内容为事实转述，每条注明来源。</p>${news.map(n=>`<div class="archive-row"><a href="#/news/${esc(n.date)}">${esc(n.date)}</a><span>国际 ${n.international.length} 条 · 中国 ${n.china.length} 条</span></div>`).join('')}`;
-}
-function newsIssue(date){
-  const n=news.find(x=>x.date===date);
-  setPage('news','news','detail',[`news:${date}`]);
-  if(!n){app.innerHTML='<h1 class="page-title">这一期不存在</h1><p><a href="#/news">返回归档</a></p>';return}
-  document.title=`${n.date} 国际新闻 · 个人博客`;
-  const list=items=>`<ol class="news-list">${items.map(x=>`<li><span>${esc(x)}</span></li>`).join('')}</ol>`;
-  app.innerHTML=`<article><a class="back" href="#/news">← 国际新闻</a><h1>${esc(n.date)} 新闻摘要</h1><h2>国际</h2>${list(n.international)}<h2>中国</h2>${list(n.china)}</article>`;
-}
-function projects(){
-  setPage('projects','projects','stream'); document.title='项目 · 个人博客';
-  app.innerHTML=`<h1 class="page-title">项目</h1><p class="page-note">当前版本和验证状态。</p>${content.projects.map(projectRow).join('')}`;
-}
-function about(){
-  setPage('about','all','detail'); document.title='关于 · 个人博客';
-  app.innerHTML=`<article><h1 class="page-title">关于</h1>${content.about.paragraphs.map(x=>`<p>${esc(x)}</p>`).join('')}<h2>音乐</h2><ul class="plain-list">${content.about.music.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></article>`;
-}
-function route(){
-  if(!content)return;
-  const h=location.hash||'#/';
-  if(currentHash&&currentHash!==h)scrollPos[currentHash]=window.scrollY;
-  if(h==='#/'||h==='#')home();
-  else if(h==='#/news')newsArchive();
-  else if(h.startsWith('#/news/'))newsIssue(decodeURIComponent(h.slice(7)));
-  else if(h==='#/projects')projects();
-  else if(h==='#/about')about();
-  else if(h.startsWith('#/post/'))post(decodeURIComponent(h.slice(7)));
-  else home();
-  detail.scrollTo({top:0,behavior:'auto'});
-  window.scrollTo(0,smallScreen.matches?(scrollPos[h]||0):0);
-  currentHash=h;
-}
-function themeMode(){return document.documentElement.dataset.theme||'system'}
-function paintTheme(){
-  const m=themeMode(), label=`外观：${m==='system'?'跟随系统':m==='dark'?'深色':'浅色'}`;
-  const b=document.querySelector('#theme-toggle');
-  b.title=label; b.setAttribute('aria-label',label);
-  document.querySelector('#theme-status').textContent=label;
-}
-document.querySelector('#theme-toggle').addEventListener('click',()=>{
-  const next=themeMode()==='system'?'dark':themeMode()==='dark'?'light':'system';
-  if(next==='system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme=next;
-  try{if(next==='system')localStorage.removeItem('kevin-blog-theme-mode');else localStorage.setItem('kevin-blog-theme-mode',next)}catch(e){}
-  paintTheme();
-});
-paintTheme();
-let searchQueued=false;
-search.addEventListener('input',()=>{
-  if(!content||searchQueued)return; searchQueued=true;
-  requestAnimationFrame(()=>{searchQueued=false;
-    if(smallScreen.matches&&search.value.trim())document.body.dataset.view='stream';
-    renderStream()});
-});
-clearBtn.addEventListener('click',()=>{search.value='';if(content)renderStream();search.focus()});
-addEventListener('hashchange',route);
-async function load(force=false){
-  const opts={cache:force?'no-store':'default'};
-  const [c,n]=await Promise.all([
-    fetch('content.json',opts).then(r=>{if(!r.ok)throw new Error('content');return r.json()}),
-    fetch('news.json',opts).then(r=>{if(!r.ok)throw new Error('news');return r.json()})
-  ]);
-  content=c; news=[...n].sort((a,b)=>b.date.localeCompare(a.date));
-  document.querySelector('#sync-status').textContent=news[0]?`最新新闻 ${news[0].date}`:'已载入';
-  route();
-}
-document.querySelector('#sync-button').addEventListener('click',async e=>{
-  const b=e.currentTarget; b.disabled=true; b.classList.add('spinning');
-  try{await load(true)}catch(err){document.querySelector('#sync-status').textContent='载入失败'}
-  b.disabled=false; b.classList.remove('spinning');
-});
-function showError(){
-  document.querySelector('#sync-status').textContent='载入失败';
-  const msg='<p class="muted">数据没载入进来，可能是网络慢。</p><button class="retry-btn" type="button">重试</button>';
-  flow.innerHTML=msg; app.innerHTML='<h1 class="page-title">载入失败</h1>'+msg;
-  document.querySelectorAll('.retry-btn').forEach(b=>b.addEventListener('click',()=>load(true).catch(showError)));
-}
-load().catch(showError);
+input.oninput=()=>{render();scrollTo(0,0)};
+window.onhashchange=()=>{input.value='';render();scrollTo(0,0)};
+$('#sync').onclick=()=>load();
+load();
